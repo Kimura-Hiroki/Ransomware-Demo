@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>【学習用】ランサムウェア疑似体験シミュレーション</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* --- カスタムスタイル --- */
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #111827; /* Dark background for professional/serious feel */
+            color: #E5E7EB;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding-top: 40px;
+        }
+
+        .container {
+            background-color: #1F2937; /* Slightly lighter inner background */
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 90%;
+            max-width: 900px;
+            border: 1px solid #374151;
+        }
+
+        h1 {
+            color: #F87171; /* Light red for warning */
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+            font-weight: 700;
+        }
+
+        /* --- 画面遷移管理 --- */
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- スタート画面/ボタン --- */
+        .start-btn {
+            background-color: #3B82F6; /* Blue primary color */
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s, box-shadow 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            font-weight: 600;
+        }
+
+        .start-btn:hover {
+            background-color: #2563EB;
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .start-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* --- 感染シミュレーション画面 --- */
+        .file-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+            min-height: 300px;
+        }
+
+        .file-item {
+            background-color: #374151; /* Dark file card */
+            border: 1px solid #4B5563;
+            border-radius: 8px;
+            padding: 15px 10px;
+            text-align: center;
+            font-size: 0.85em;
+            transition: all 0.5s ease-in-out;
+            cursor: not-allowed;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .file-item span {
+            margin-top: 5px;
+            display: block;
+            word-break: break-all;
+            color: #D1D5DB;
+        }
+
+        /* 感染/暗号化された状態のスタイル */
+        .file-item.encrypted {
+            background-color: #4A0E13; /* Deep red for high alert */
+            border-color: #F87171;
+            color: #F87171;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(248, 113, 113, 0.7);
+            animation: pulse-red 0.5s ease-out infinite alternate;
+        }
+
+        @keyframes pulse-red {
+            from { box-shadow: 0 0 5px rgba(248, 113, 113, 0.5); }
+            to { box-shadow: 0 0 15px rgba(248, 113, 113, 1); }
+        }
+        .file-item.decrypted {
+             background-color: #10B981; /* Green for recovered */
+             border-color: #059669;
+             color: white;
+             font-weight: bold;
+        }
+
+        .file-icon {
+            font-size: 30px;
+            line-height: 1;
+        }
+
+        /* --- ランサムノート画面 --- */
+        .ransom-box {
+            background-color: #000000;
+            color: #3BFF4D; /* Neon green/Matrix look */
+            padding: 30px;
+            border-radius: 8px;
+            margin-top: 20px;
+            text-align: left;
+            border: 2px solid #3BFF4D;
+            box-shadow: 0 0 20px rgba(59, 255, 77, 0.5);
+        }
+
+        .ransom-box h2 {
+            color: #FF6347; /* Tomato red title */
+            font-size: 1.8em;
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 0 8px #FF6347;
+        }
+
+        .ransom-box p {
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .ransom-box .key-info {
+            background-color: #1F2937;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            word-break: break-all;
+            color: #FFC107; /* Amber for important info */
+            font-weight: bold;
+        }
+
+        .pay-btn {
+            background-color: #10B981; /* Recovery button is green */
+            transition: background-color 0.3s;
+        }
+
+        .pay-btn:hover {
+            background-color: #059669;
+        }
+        
+        /* --- カウントダウンタイマー用の追加スタイル: よりドラマチックに --- */
+        .countdown-timer {
+            font-size: 3.5em; /* 拡大 */
+            font-weight: 900;
+            color: #FF4747; /* Bright Red */
+            text-align: center;
+            margin: 20px auto;
+            padding: 15px 20px;
+            border: 3px solid #FF4747; /* 太いボーダー */
+            background-color: #0d0000; /* より暗い背景 */
+            border-radius: 8px;
+            width: fit-content;
+            
+            /* デジタル/グロー効果 */
+            letter-spacing: 5px; 
+            text-shadow: 
+                0 0 5px rgba(255, 71, 71, 0.5),
+                0 0 20px rgba(255, 71, 71, 0.8),
+                0 0 30px #FF0000;
+            
+            /* アニメーション：点滅に加え、不安を煽るシェイク（揺れ）を追加 */
+            animation: flicker 0.5s infinite alternate, shake 5s infinite;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            10% { transform: translate(-1px, 1px); }
+            20% { transform: translate(1px, 0); }
+            30% { transform: translate(0, -1px); }
+            40% { transform: translate(-1px, 1px); }
+            50% { transform: translate(1px, 0); }
+            90% { transform: translate(0, 1px); }
+        }
+
+        /* デバイス情報ブロックのスタイル */
+        /* このスタイルブロックはHTMLから要素が削除されたため、実際には使用されなくなりましたが、念のため残しておきます。
+        .device-leak {
+            background-color: #0f172a; 
+            border: 1px dashed #FFC107; 
+            padding: 20px;
+            border-radius: 6px;
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #E5E7EB;
+            box-shadow: 0 0 5px rgba(255, 193, 7, 0.3);
+        }
+        
+        .device-leak strong {
+            color: #FFC107; 
+            display: inline-block;
+            min-width: 150px;
+        }
+        
+        .device-leak code {
+            color: #3BFF4D; 
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-weight: bold;
+        }
+        */
+        /* --- 復号シミュレーション画面 --- */
+        .progress-bar {
+            width: 80%;
+            height: 30px;
+            background-color: #374151;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 20px auto;
+            border: 1px solid #4B5563;
+        }
+
+        .progress {
+            height: 100%;
+            width: 0%;
+            background-color: #3B82F6;
+            transition: width 0.5s, background-color 0.5s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* モバイル対応 */
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            h1 {
+                font-size: 1.5em;
+            }
+            .file-grid {
+                grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            }
+            .ransom-box {
+                padding: 15px;
+            }
+            .countdown-timer {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🦠 ランサムウェア疑似体験シミュレーション (学習用)</h1>
+        
+        <!-- スタート画面 -->
+        <div id="start-screen" class="screen active text-center">
+            <h2 class="text-xl font-semibold mb-4 text-blue-400">サイバー攻撃の仕組みを体験しよう</h2>
+            <p class="mb-6 text-gray-400">このシミュレーションは、ユーザーのファイルに一切影響を与えず、ランサムウェアがどのように機能するかを教育目的で疑似体験するものです。</p>
+            <p class="mb-8 text-gray-300">画面上の模擬ファイルが次々に暗号化されていく様子を体験し、セキュリティの重要性を学びましょう。</p>
+            <button class="start-btn" onclick="startInfection()">シミュレーション開始</button>
+        </div>
+
+        <!-- 感染シミュレーション画面 -->
+        <div id="infection-screen" class="screen text-center">
+            <h2 class="text-2xl font-bold mb-4 text-red-400">🚨 感染進行中... ファイルがロックされています！</h2>
+            <p class="mb-6 text-red-300">セキュリティ警告！不審なプログラムが実行されました。データの暗号化が始まっています。</p>
+            <div class="file-grid" id="file-grid">
+                <!-- ファイルアイテムはJSで挿入 -->
+            </div>
+            <p id="progress-text" class="mt-6 text-lg font-bold text-yellow-400">暗号化中: 0/20 ファイル</p>
+        </div>
+
+        <!-- ランサムノート画面 -->
+        <div id="ransom-note-screen" class="screen">
+            <h2 class="text-3xl font-extrabold text-red-500 mb-6 text-center">🛑 ATTENTION! YOUR FILES ARE ENCRYPTED! 🛑</h2>
+            <!-- カウントダウンタイマーの追加 -->
+            <div id="countdown" class="countdown-timer">72:00:00</div>
+            
+            <!-- 削除された要素: デバイス情報の追加（不安感を煽る）
+            <div id="device-leak-info" class="device-leak text-left mx-auto max-w-lg mb-6">
+                <h3 class="text-red-400 font-bold mb-2">【盗み出されたデバイス情報】</h3>
+                <div class="flex justify-between py-1 border-b border-gray-700">
+                    <strong>対象IPアドレス:</strong> <code id="leaked-ip">...取得中...</code>
+                </div>
+                <div class="flex justify-between py-1">
+                    <strong>ブラウザ情報 (User Agent):</strong> <code id="leaked-device">...取得中...</code>
+                </div>
+            </div>
+            -->
+
+            <div class="ransom-box">
+                <!-- 日本語表現を改善 -->
+                <h2>警告！お使いのシステムとデータは完全に掌握されました。</h2>
+                <p>あなたの重要なドキュメント、写真、データベース、そしてシステムファイルは全て、我々独自の強力な<strong>非公開の暗号化アルゴリズム</strong>によってロックされています。拡張子が<strong style="color: #FFC107;">.LOCKED</strong>になっていることを確認してください。この暗号を解除する秘密鍵を所有しているのは我々のみです。</p>
+
+                <h3>【二重の脅威 - データ窃取済み】</h3>
+                <!-- 表示崩れを修正 -->
+                <p>暗号化と同時に、私たちはあなたの機密データをネットワークから<strong>抜き取り（窃取）</strong>ました。身代金を支払わない場合、<strong>あなたの全ての機密情報は躊躇なくダークウェブ上で公開されます。</strong></p>
+                
+                <h3>復元および取引条件:</h3>
+                <p>ファイルを回復し、機密データの公開を回避するためには、指定された期限内に<strong style="color: #FFC107;">1.0 BTC</strong>（現在のレートで<strong style="color: #FFC107;">約1000万円相当</strong>）を以下のウォレットアドレスへ送金してください。</p>
+                <div class="key-info">
+                    <strong>あなたの取引ID（秘密鍵の識別子）:</strong> RANSOM-EDU-987654321<br>
+                    <strong>支払先（BTC）アドレス:</strong> 1A2b3C4d5E6f7G8h9I0jKLMnOPQRsTuVwXyZ
+                </div>
+                <!-- 表示崩れを修正 -->
+                <p><strong>警告:</strong> 期限が過ぎると、秘密鍵は完全に破棄され、盗み出したデータは公開されます。その時点で、ファイルの復元は<strong>永久に不可能</strong>となります。</p>
+                <p class="text-sm text-center mt-5" style="color: #00FF00;">※この画面は教育シミュレーションです。現実のランサムウェアとの取引は推奨されません。</p>
+            </div>
+            <div class="ransom-actions text-center mt-8">
+                <!-- ボタンにIDを付けてJSで制御できるようにする -->
+                <button id="pay-button" class="pay-btn start-btn" onclick="startDecryption()">身代金を支払う（復号プロセスを模擬開始）</button>
+            </div>
+        </div>
+
+        <!-- 復号シミュレーション画面 -->
+        <div id="decryption-screen" class="screen text-center">
+            <h2 class="text-2xl font-bold mb-4 text-blue-400">🔓 復号処理中... ファイルが元に戻っています</h2>
+            <p class="mb-6 text-gray-300">身代金支払いを確認しました。復号ツールを実行します。</p>
+            <div class="progress-bar">
+                <div class="progress" id="decryption-progress">0%</div>
+            </div>
+            <p id="decryption-status" class="font-bold text-lg text-yellow-400">ファイルの整合性を確認中...</p>
+        </div>
+
+        <!-- 完了画面 -->
+        <div id="complete-screen" class="screen text-center">
+            <h2 class="text-2xl font-bold mb-4 text-green-500">✅ シミュレーション完了</h2>
+            <p class="mb-6 text-gray-300">復号プロセスが完了しました。全ての模擬ファイルが元に戻った状態を再現しています。</p>
+            <div class="bg-gray-800 p-6 rounded-lg text-left shadow-lg">
+                <!-- 高校生向けの学習ポイントに更新 -->
+                <p class="text-xl font-semibold text-blue-400 mb-3">【高校生が知っておくべき学習のポイント】</p>
+                <h4 class="text-lg font-bold text-red-300 mb-2">ランサムウェアとは？ </h4>
+                <p class="text-gray-300 mb-4">「Ransom（身代金）」と「Software」を組み合わせた悪質なプログラムです。ファイルやシステムを勝手に<strong>暗号化</strong>し、ロック解除のために金銭（身代金）を要求します。最近では、データを盗み出し（窃取）、公開を脅す<strong>二重脅迫</strong>が主流です。</p>
+
+                <h4 class="text-lg font-bold text-green-300 mb-2">具体的な対策方法（予防が最重要）</h4>
+                <ul class="list-disc list-inside text-gray-300 space-y-2">
+                    <li><strong class="text-green-400">データの定期的なバックアップ:</strong> ネットワークから隔離された場所に、重要なデータをコピーしておきましょう。感染してもファイルを復元できます。</li>
+                    <li><strong class="text-green-400">不審なメールやサイトに注意:</strong> 添付ファイルやリンクは安易に開かないこと。特に、「請求書」「至急対応」などの件名で、身に覚えのないものは危険です。</li>
+                    <li><strong class="text-green-400">OSとソフトウェアのアップデート:</strong> 脆弱性を突かれないよう、OSやアプリを常に最新の状態に保ちましょう。</li>
+                </ul>
+                <p class="mt-4 text-sm text-yellow-400">※身代金を支払っても、復元される保証はなく、犯罪組織を利する行為となります。</p>
+            </div>
+            <button class="reset-btn start-btn" onclick="resetSimulation()">最初からやり直す</button>
+        </div>
+    </div>
+
+    <!-- --- JavaScript: 処理定義 --- -->
+    <script>
+        const screens = {
+            start: document.getElementById('start-screen'),
+            infection: document.getElementById('infection-screen'),
+            ransom: document.getElementById('ransom-note-screen'),
+            decryption: document.getElementById('decryption-screen'),
+            complete: document.getElementById('complete-screen')
+        };
+        const fileGrid = document.getElementById('file-grid');
+        const progressText = document.getElementById('progress-text');
+        const decryptionProgress = document.getElementById('decryption-progress');
+        const decryptionStatus = document.getElementById('decryption-status');
+        
+        // カウントダウン用の要素を取得
+        const countdownElement = document.getElementById('countdown');
+        const payButton = document.getElementById('pay-button');
+        
+        // デバイス情報要素は削除されたため、JSの関連変数はコメントアウトします
+        // const leakedIpElement = document.getElementById('leaked-ip');
+        // const leakedDeviceElement = document.getElementById('leaked-device');
+
+        let countdownInterval;
+        const initialDurationSeconds = 72 * 60 * 60; // 72時間 (259200秒)
+
+        const totalFiles = 20;
+        // ファイル名を日本語に修正
+        const fileNames = [
+            "写真_2025年.jpg", "機密報告書.docx", "第3四半期予算.xlsx", "バックアップ鍵.txt",
+            "レシピ集.pdf", "学校データ.db", "宿題資料.pptx", "個人写真.png",
+            "プロジェクト計画.zip", "請求書_345.csv", "システム設定.ini", "パスワード帳.kbdx",
+            "重要メモ.rtf", "税務書類.pdf", "音楽リスト.mp3", "動画ログ.mov",
+            "プレゼン資料.pptx", "データベース.sql", "インストール.exe", "プライベート手記.txt"
+        ];
+
+        // モックデータ生成関数 (HTML要素がないため、この関数は現在未使用ですが残しておきます)
+        function generateMockIp() {
+            return `192.168.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+        }
+
+        /* // generateMockDeviceName 関数は、navigator.userAgent を使用するため不要になりました
+        function generateMockDeviceName() {
+            const prefixes = ["DESKTOP", "SERVER", "LAPTOP", "WORKSTATION"];
+            const suffixes = ["001", "PRO", "GAMER", "DEV", "HOME"];
+            const hash = Math.random().toString(16).substring(2, 6).toUpperCase();
+            return `${prefixes[Math.floor(Math.random() * prefixes.length)]}-${suffixes[Math.floor(Math.random() * suffixes.length)]}-${hash}`;
+        }
+        */
+        
+        // 画面切り替え関数
+        function showScreen(screenId) {
+            Object.values(screens).forEach(screen => {
+                screen.classList.remove('active');
+            });
+            screens[screenId].classList.add('active');
+        }
+
+        // 模擬ファイル生成
+        function initializeFiles() {
+            fileGrid.innerHTML = '';
+            for (let i = 0; i < totalFiles; i++) {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.id = `file-${i}`;
+                
+                let icon = '📄'; // Default icon
+                if (fileNames[i].endsWith('.jpg') || fileNames[i].endsWith('.png')) icon = '🖼️';
+                else if (fileNames[i].endsWith('.docx') || fileNames[i].endsWith('.txt') || fileNames[i].endsWith('.pdf') || fileNames[i].endsWith('.rtf')) icon = '📝';
+                else if (fileNames[i].endsWith('.xlsx') || fileNames[i].endsWith('.csv')) icon = '📊';
+                else if (fileNames[i].endsWith('.db') || fileNames[i].endsWith('.sql')) icon = '🗄️';
+                else if (fileNames[i].endsWith('.zip')) icon = '📦';
+                else if (fileNames[i].endsWith('.pptx')) icon = '🖥️';
+                else if (fileNames[i].endsWith('.mp3') || fileNames[i].endsWith('.mov')) icon = '💿';
+                else if (fileNames[i].endsWith('.exe') || fileNames[i].endsWith('.ini')) icon = '⚙️';
+                else if (fileNames[i].endsWith('.kbdx')) icon = '🔑';
+
+
+                fileItem.innerHTML = `<span class="file-icon">${icon}</span><span>${fileNames[i]}</span>`;
+                fileGrid.appendChild(fileItem);
+            }
+        }
+        
+        // 時間表示フォーマット
+        function formatTime(seconds) {
+            const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+            const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+            const s = String(seconds % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        // ランサムノート画面表示とカウントダウン開始
+        function startRansomScreen() {
+            showScreen('ransom');
+            
+            // 1. モックIPアドレスと実際のUser Agent情報を設定 (HTML要素が削除されたため処理を削除)
+            // leakedIpElement.textContent = generateMockIp();
+            // leakedDeviceElement.textContent = navigator.userAgent;
+
+            // 2. カウントダウンを初期化して開始
+            let remainingSeconds = initialDurationSeconds;
+            countdownElement.textContent = formatTime(remainingSeconds);
+            // 初期状態に戻す
+            payButton.disabled = false; 
+            payButton.textContent = "身代金を支払う（復号プロセスを模擬開始）";
+            payButton.classList.remove('bg-gray-700', 'cursor-not-allowed');
+            payButton.classList.add('pay-btn');
+            countdownElement.classList.remove('bg-red-900', 'text-white', 'border-white');
+            countdownElement.classList.add('countdown-timer'); // アニメーションクラスを再適用
+
+            // 既存のインターバルをクリアしてから再設定
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+
+            countdownInterval = setInterval(() => {
+                remainingSeconds--;
+                if (remainingSeconds < 0) {
+                    clearInterval(countdownInterval);
+                    remainingSeconds = 0;
+                    countdownElement.textContent = "00:00:00 - 期限切れ";
+                    
+                    // 期限切れアニメーションとボタン無効化
+                    countdownElement.classList.add('bg-red-900', 'text-white', 'border-white');
+                    countdownElement.classList.remove('countdown-timer'); // シェイク/点滅を停止
+                    
+                    payButton.disabled = true; 
+                    payButton.textContent = "取引期限切れ - 復元不能";
+                    payButton.classList.remove('pay-btn');
+                    payButton.classList.add('bg-gray-700', 'cursor-not-allowed');
+
+                } else {
+                    countdownElement.textContent = formatTime(remainingSeconds);
+                    // 期限が残り少ない場合の視覚的強調 (例: 1時間未満)
+                    if (remainingSeconds <= 3600) {
+                        countdownElement.style.color = '#FFA500'; // Orange
+                        countdownElement.style.borderColor = '#FFA500';
+                        countdownElement.style.textShadow = '0 0 5px rgba(255, 165, 0, 0.5), 0 0 20px rgba(255, 165, 0, 0.8), 0 0 30px #FFA500';
+                    } else {
+                        countdownElement.style.color = '#FF4747'; // Red
+                        countdownElement.style.borderColor = '#FF4747';
+                        countdownElement.style.textShadow = '0 0 5px rgba(255, 71, 71, 0.5), 0 0 20px rgba(255, 71, 71, 0.8), 0 0 30px #FF0000';
+                    }
+                }
+            }, 1000); // 1秒ごとに更新
+        }
+
+
+        // 感染（暗号化）シミュレーション開始
+        function startInfection() {
+            initializeFiles();
+            showScreen('infection');
+            let encryptedCount = 0;
+
+            const encryptFile = (index) => {
+                if (index >= totalFiles) {
+                    // 全てのファイルが暗号化完了
+                    progressText.textContent = `暗号化完了: ${totalFiles}/${totalFiles} ファイル`;
+                    // ランサムノート画面表示関数を呼び出す
+                    setTimeout(() => startRansomScreen(), 1500); 
+                    return;
+                }
+
+                const fileItem = document.getElementById(`file-${index}`);
+                if (fileItem) {
+                    fileItem.classList.add('encrypted');
+                    fileItem.classList.remove('decrypted'); // 念のため復号クラスを除去
+                    // ファイル名変更の視覚的強調
+                    fileItem.querySelector('span:last-child').textContent = fileNames[index].split('.')[0].substring(0, 5) + "_LOCKED.txt";
+                    fileItem.querySelector('.file-icon').innerHTML = "🔒"; // アイコンをロックに
+                    encryptedCount++;
+                    progressText.textContent = `暗号化中: ${encryptedCount}/${totalFiles} ファイル`;
+                }
+
+                // 次のファイルの暗号化をわずかな遅延で実行
+                // 緊張感を出すためにランダム遅延を採用
+                setTimeout(() => encryptFile(index + 1), 100 + Math.random() * 200); 
+            };
+
+            // 最初のファイルから暗号化を開始
+            encryptFile(0);
+        }
+
+        // 復号シミュレーション開始（身代金支払い後）
+        function startDecryption() {
+            // タイマーをクリア
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+            
+            showScreen('decryption');
+            decryptionProgress.style.width = '0%';
+            decryptionProgress.textContent = '0%';
+            decryptionStatus.textContent = '復号キーを受信しました。復号プロセスを開始します...';
+            
+            let progress = 0;
+            const decryptionInterval = setInterval(() => {
+                progress += 5; // 5%ずつ増加
+                if (progress > 100) {
+                    clearInterval(decryptionInterval);
+                    progress = 100;
+                    decryptionStatus.textContent = '復号完了！全てのファイルが復元されました。';
+                    decryptAllFiles();
+                    setTimeout(() => showScreen('complete'), 2000); // 2秒後に完了画面へ
+                }
+                
+                decryptionProgress.style.width = `${progress}%`;
+                decryptionProgress.textContent = `${progress}%`;
+                decryptionProgress.style.backgroundColor = (progress < 50) ? '#3B82F6' : '#10B981';
+
+                if (progress >= 50 && progress < 100) {
+                    decryptionStatus.textContent = 'ファイルの復号中... データの整合性を確認しています。';
+                } else if (progress < 50) {
+                    decryptionStatus.textContent = '復号キーを適用中...';
+                }
+            }, 150); 
+        }
+
+        // 模擬ファイル復号
+        function decryptAllFiles() {
+            for (let i = 0; i < totalFiles; i++) {
+                const fileItem = document.getElementById(`file-${i}`);
+                if (fileItem) {
+                    // 暗号化クラスを外し、復号完了のクラスを一時的に付与
+                    fileItem.classList.remove('encrypted');
+                    fileItem.classList.add('decrypted');
+                    
+                    // ファイル名を元に戻す
+                    fileItem.querySelector('span:last-child').textContent = fileNames[i];
+                    
+                    // アイコンを元に戻す (initializeFilesと同じロジックを簡略化)
+                    let icon = '📄'; 
+                    if (fileNames[i].endsWith('.jpg') || fileNames[i].endsWith('.png')) icon = '🖼️';
+                    else if (fileNames[i].endsWith('.docx') || fileNames[i].endsWith('.txt') || fileNames[i].endsWith('.pdf') || fileNames[i].endsWith('.rtf')) icon = '📝';
+                    else if (fileNames[i].endsWith('.xlsx') || fileNames[i].endsWith('.csv')) icon = '📊';
+                    else if (fileNames[i].endsWith('.db') || fileNames[i].endsWith('.sql')) icon = '🗄️';
+                    else if (fileNames[i].endsWith('.zip')) icon = '📦';
+                    else if (fileNames[i].endsWith('.pptx')) icon = '🖥️';
+                    else if (fileNames[i].endsWith('.mp3') || fileNames[i].endsWith('.mov')) icon = '💿';
+                    else if (fileNames[i].endsWith('.exe') || fileNames[i].endsWith('.ini')) icon = '⚙️';
+                    else if (fileNames[i].endsWith('.kbdx')) icon = '🔑';
+
+                    fileItem.querySelector('.file-icon').innerHTML = icon;
+
+                    // 復号完了の視覚効果を短時間で終了
+                    setTimeout(() => fileItem.classList.remove('decrypted'), 1000);
+                }
+            }
+        }
+
+        // シミュレーションリセット
+        function resetSimulation() {
+            // タイマーをクリア
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+
+            // 初期状態に戻すためにファイルを再生成
+            initializeFiles(); 
+            progressText.textContent = `暗号化中: 0/${totalFiles} ファイル`;
+            showScreen('start');
+        }
+
+        // 最初のロード時にファイルを初期化
+        document.addEventListener('DOMContentLoaded', initializeFiles);
+    </script>
+</body>
+</html>
